@@ -10,4 +10,9 @@ public record CreateCustomerRequest(
         @Schema(example = "Lovelace") @NotBlank @Size(max = 100) String lastName,
         @Schema(example = "ada@example.com") @NotBlank @Email @Size(max = 255) String email
 ) {
+    public CreateCustomerRequest {
+        if (email != null) {
+            email = email.trim();
+        }
+    }
 }

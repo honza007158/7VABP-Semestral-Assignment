@@ -16,6 +16,7 @@ import honzacode.semester_assignment.customer.dto.CreateCustomerRequest;
 import honzacode.semester_assignment.product.ProductService;
 import honzacode.semester_assignment.product.dto.CreateProductRequest;
 import honzacode.semester_assignment.product.dto.ProductResponse;
+import honzacode.semester_assignment.product.dto.UpdateProductRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -148,11 +149,22 @@ class OrderApiTest {
                 .andReturn();
         long orderId = idFrom(created);
         assertEquals(8, productService.findById(productId).stockQuantity());
+        productService.update(productId, new UpdateProductRequest(
+                "changed-after-order-" + suffix,
+                "Changed after order",
+                null,
+                new BigDecimal("99.00"),
+                8,
+                true,
+                categoryId));
 
         perform(get("/api/v1/orders/" + orderId), "CASHIER")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalAmount").value(35.00))
-                .andExpect(jsonPath("$.items[0].lineTotal").value(35.00));
+                .andExpect(jsonPath("$.items[0].lineTotal").value(35.00))
+                .andExpect(jsonPath("$.items[0].unitPrice").value(25.00))
+                .andExpect(jsonPath("$.items[0].discountApplied").value(15.00))
+                .andExpect(jsonPath("$.items[0].campaignId").value(campaign.id()));
         perform(get("/api/v1/orders")
                         .param("size", "100")
                         .param("sort", "id,desc")
@@ -287,6 +299,119 @@ class OrderApiTest {
                                 {"productId":%d,"quantity":1}
                                 """.formatted(productId))))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejectsInvalidOrderItemsAndUnavailableResources() throws Exception {
+        perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"customerId":999999,"items":[{"productId":%d,"quantity":1}]}
+                                """.formatted(productId)),
+                "CASHIER")
+                .andExpect(status().isNotFound());
+        perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"customerId":%d,"items":[]}
+                                """.formatted(customerId)),
+                "CASHIER")
+                .andExpect(status().isBadRequest());
+        perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"customerId":%d,"items":[{"productId":%d,"quantity":0}]}
+                                """.formatted(customerId, productId)),
+                "CASHIER")
+                .andExpect(status().isBadRequest());
+        perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"customerId":%d,"items":[{"productId":%d,"quantity":-1}]}
+                                """.formatted(customerId, productId)),
+                "CASHIER")
+                .andExpect(status().isBadRequest());
+        perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"customerId":%d,"items":[{"productId":999999,"quantity":1}]}
+                                """.formatted(customerId)),
+                "CASHIER")
+                .andExpect(status().isNotFound());
+
+        String oversizedItems = java.util.stream.IntStream.range(0, 101)
+                .mapToObj(index -> "{\"productId\":" + (1000 + index) + ",\"quantity\":1}")
+                .collect(java.util.stream.Collectors.joining(","));
+        perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"customerId\":" + customerId + ",\"items\":[" + oversizedItems + "]}"),
+                "CASHIER")
+                .andExpect(status().isBadRequest());
+
+        productService.delete(productId);
+        createOrder(productId, 1).andExpect(status().isConflict());
+    }
+
+    @Test
+    void ordersMultipleLinesAndRejectsInvalidOrMissingStatusTransitions() throws Exception {
+        long secondProductId = createProduct("order-multi-" + suffix, "Second line", 5).id();
+        MvcResult created = perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"customerId":%d,"items":[
+                                  {"productId":%d,"quantity":2},
+                                  {"productId":%d,"quantity":3}
+                                ]}
+                                """.formatted(customerId, productId, secondProductId)),
+                "CASHIER")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.totalAmount").value(125.00))
+                .andExpect(jsonPath("$.totalDiscount").value(0.00))
+                .andReturn();
+        long orderId = idFrom(created);
+
+        perform(put("/api/v1/orders/" + orderId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"NEW\"}"),
+                "CASHIER")
+                .andExpect(status().isBadRequest());
+        perform(put("/api/v1/orders/999999/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"PAID\"}"),
+                "CASHIER")
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void filtersSortsAndPagesOrdersAndRejectsMalformedFilters() throws Exception {
+        long firstOrderId = idFrom(createOrder(productId, 1)
+                .andExpect(status().isCreated())
+                .andReturn());
+        long secondOrderId = idFrom(createOrder(productId, 1)
+                .andExpect(status().isCreated())
+                .andReturn());
+
+        perform(get("/api/v1/orders")
+                        .param("filter", "status eq NEW AND totalAmount ge 25")
+                        .param("sort", "id,desc")
+                        .param("page", "0")
+                        .param("size", "1"),
+                "CASHIER")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(secondOrderId))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2));
+
+        perform(get("/api/v1/orders").param("filter", "totalAmount gt 1000"), "CASHIER")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        perform(get("/api/v1/orders").param("filter", "status eq unknown"), "CASHIER")
+                .andExpect(status().isBadRequest());
+        perform(get("/api/v1/orders").param("filter", "createdAt ge 'tomorrow'"), "CASHIER")
+                .andExpect(status().isBadRequest());
+        org.junit.jupiter.api.Assertions.assertNotEquals(firstOrderId, secondOrderId);
     }
 
     private ResultActions createOrder(long requestedProductId, int quantity) throws Exception {

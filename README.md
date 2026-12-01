@@ -24,4 +24,11 @@ Swagger UI is available at `/swagger-ui.html`.
 
 ## Tests
 
-Run `.\mvnw.cmd test`. Integration tests use an in-memory H2 database and do not require Docker.
+- `.\mvnw.cmd test` runs the fast unit, API, property-based, and architecture tests against H2; Docker is not required.
+- `.\mvnw.cmd clean test` runs the full clean test suite.
+- `.\mvnw.cmd -Pmariadb-it verify` runs MariaDB migration, persistence, rollback, and concurrency tests in disposable Testcontainers databases; Docker must be available. These tests do not use `.env` or the Compose database.
+- `.\mvnw.cmd pitest:mutationCoverage` generates a report under `target\pit-reports`.
+
+**PIT note:** PIT 1.30.2 works with the current JUnit 6.1.3 adapter when run through an ASCII-path junction on Windows. The repository's accented path can cause PIT to report zero tests when run directly; treat a zero-test report as invalid. The configured PIT targets are intentionally limited to focused unit/property tests.
+
+Performance and load testing are outside the scope of this test suite.

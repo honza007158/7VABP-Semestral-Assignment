@@ -170,12 +170,11 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- PIT STUFF -->
-        <!-- Source: https://mvnrepository.com/artifact/org.pitest/pitest-junit5-plugin -->
         <dependency>
-            <groupId>org.pitest</groupId>
-            <artifactId>pitest-junit5-plugin</artifactId>
-            <version>1.2.3</version>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+            <version>1.5.1</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -216,6 +215,47 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <version>1.30.2</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-junit5-plugin</artifactId>
+                        <version>1.2.3</version>
+                    </dependency>
+                </dependencies>
+                <configuration>
+                    <targetClasses>
+                        <param>honzacode.semester_assignment.order.PricingService</param>
+                        <param>honzacode.semester_assignment.order.FixedDiscountStrategy</param>
+                        <param>honzacode.semester_assignment.order.PercentDiscountStrategy</param>
+                        <param>honzacode.semester_assignment.product.ProductServiceImpl</param>
+                        <param>honzacode.semester_assignment.campaign.CampaignServiceImpl</param>
+                        <param>honzacode.semester_assignment.shared.filter.FilterOperator</param>
+                        <param>honzacode.semester_assignment.shared.filter.FilterParser</param>
+                        <param>honzacode.semester_assignment.shared.filter.FilterTokenizer</param>
+                    </targetClasses>
+                    <targetTests>
+                        <param>honzacode.semester_assignment.order.PricingServiceTest</param>
+                        <param>honzacode.semester_assignment.order.FixedDiscountStrategyTest</param>
+                        <param>honzacode.semester_assignment.order.PercentDiscountStrategyTest</param>
+                        <param>honzacode.semester_assignment.order.PricingPropertiesTest</param>
+                        <param>honzacode.semester_assignment.product.ProductServiceTest</param>
+                        <param>honzacode.semester_assignment.product.StockPropertiesTest</param>
+                        <param>honzacode.semester_assignment.campaign.CampaignServiceTest</param>
+                        <param>honzacode.semester_assignment.shared.filter.FilterParserTest</param>
+                        <param>honzacode.semester_assignment.shared.filter.FilterTokenizerTest</param>
+                        <param>honzacode.semester_assignment.shared.filter.FilterParserPropertiesTest</param>
+                    </targetTests>
+                    <outputFormats>
+                        <param>HTML</param>
+                        <param>XML</param>
+                    </outputFormats>
+                    <failWhenNoMutations>true</failWhenNoMutations>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -275,5 +315,28 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>mariadb-it</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <version>3.5.4</version>
+                        <executions>
+                            <execution>
+                                <goals>
+                                    <goal>integration-test</goal>
+                                    <goal>verify</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 
 </project>

@@ -11,4 +11,9 @@ public record RegisterRequest(
         @Schema(example = "ChangeMe123456!")
         @NotBlank @Size(min = 12, max = 72) String password
 ) {
+    public RegisterRequest {
+        if (email != null) {
+            email = email.trim();
+        }
+    }
 }

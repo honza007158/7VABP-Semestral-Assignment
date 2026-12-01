@@ -148,6 +148,72 @@ class ReportApiTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void aggregatesPaidQuantitiesAndDiscountsAcrossOrdersInStableCampaignOrder() throws Exception {
+        CategoryResponse category = categoryService.create(
+                new CreateCategoryRequest("Report multiple category " + UUID.randomUUID(), null, null));
+        long secondProductId = productService.create(new CreateProductRequest(
+                "report-second-" + UUID.randomUUID(),
+                "Second report product",
+                null,
+                new BigDecimal("25.00"),
+                10,
+                category.id())).id();
+        long zeroDiscountProductId = productService.create(new CreateProductRequest(
+                "report-zero-" + UUID.randomUUID(),
+                "Zero discount product",
+                null,
+                new BigDecimal("0.01"),
+                2,
+                category.id())).id();
+
+        var multiLineCampaign = campaignService.create(new CreateCampaignRequest(
+                "Multi-line sales",
+                null,
+                DiscountType.PERCENT,
+                new BigDecimal("20.00"),
+                LocalDate.now().minusDays(1),
+                LocalDate.now().plusDays(2),
+                null));
+        campaignService.assignProducts(multiLineCampaign.id(), new AssignProductsRequest(List.of(
+                new ProductAssignmentRequest(productId, null),
+                new ProductAssignmentRequest(secondProductId, null))));
+        campaignService.activate(multiLineCampaign.id());
+
+        var zeroDiscountCampaign = campaignService.create(new CreateCampaignRequest(
+                "Rounded zero discount",
+                null,
+                DiscountType.PERCENT,
+                new BigDecimal("1.00"),
+                LocalDate.now().minusDays(1),
+                LocalDate.now().plusDays(2),
+                null));
+        campaignService.assignProducts(zeroDiscountCampaign.id(), new AssignProductsRequest(List.of(
+                new ProductAssignmentRequest(zeroDiscountProductId, null))));
+        campaignService.activate(zeroDiscountCampaign.id());
+
+        var firstOrder = orderService.create(new CreateOrderRequest(customerId, List.of(
+                new CreateOrderItemRequest(productId, 2),
+                new CreateOrderItemRequest(secondProductId, 1))), userEmail);
+        orderService.updateStatus(firstOrder.id(), new UpdateOrderStatusRequest(OrderStatus.PAID));
+        var secondOrder = orderService.create(new CreateOrderRequest(customerId, List.of(
+                new CreateOrderItemRequest(productId, 3))), userEmail);
+        orderService.updateStatus(secondOrder.id(), new UpdateOrderStatusRequest(OrderStatus.PAID));
+        var zeroDiscountOrder = orderService.create(new CreateOrderRequest(customerId, List.of(
+                new CreateOrderItemRequest(zeroDiscountProductId, 1))), userEmail);
+        orderService.updateStatus(zeroDiscountOrder.id(), new UpdateOrderStatusRequest(OrderStatus.PAID));
+
+        perform(get("/api/v1/reports/campaign-performance"), "CASHIER")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].campaignId").value(multiLineCampaign.id()))
+                .andExpect(jsonPath("$[0].itemsSold").value(6))
+                .andExpect(jsonPath("$[0].totalDiscountGiven").value(30.00))
+                .andExpect(jsonPath("$[1].campaignId").value(zeroDiscountCampaign.id()))
+                .andExpect(jsonPath("$[1].itemsSold").value(1))
+                .andExpect(jsonPath("$[1].totalDiscountGiven").value(0.00));
+    }
+
     private ResultActions perform(MockHttpServletRequestBuilder request, String role) throws Exception {
         return mockMvc.perform(request.with(
                 SecurityMockMvcRequestPostProcessors.user("report-reader").roles(role)));

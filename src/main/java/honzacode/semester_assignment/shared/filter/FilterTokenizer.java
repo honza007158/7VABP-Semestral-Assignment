@@ -2,6 +2,8 @@ package honzacode.semester_assignment.shared.filter;
 
 import org.springframework.stereotype.Component;
 
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -40,11 +42,37 @@ public class FilterTokenizer {
                     position++;
                 }
                 String value = input.substring(start, position);
+                validateCharacters(value, start);
                 tokens.add(classify(value, start));
             }
         }
         tokens.add(new FilterToken(FilterToken.Type.END, "", input.length()));
         return List.copyOf(tokens);
+    }
+
+    private void validateCharacters(String value, int position) {
+        if (NUMBER.matcher(value).matches() || isOffsetDateTime(value)) {
+            return;
+        }
+        for (int index = 0; index < value.length(); index++) {
+            char current = value.charAt(index);
+            if (!Character.isLetterOrDigit(current)
+                    && current != '_'
+                    && current != '-'
+                    && current != '.') {
+                throw new InvalidFilterException(
+                        "Unsupported character '" + current + "'", position + index);
+            }
+        }
+    }
+
+    private boolean isOffsetDateTime(String value) {
+        try {
+            OffsetDateTime.parse(value);
+            return true;
+        } catch (DateTimeParseException exception) {
+            return false;
+        }
     }
 
     private TokenizedString readString(String input, int quotePosition) {

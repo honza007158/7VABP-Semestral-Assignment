@@ -3,6 +3,7 @@ package honzacode.semester_assignment.auth;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.io.DecodingException;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -26,7 +27,7 @@ public class JwtService {
         byte[] secretBytes;
         try {
             secretBytes = Decoders.BASE64.decode(encodedSecret);
-        } catch (IllegalArgumentException exception) {
+        } catch (DecodingException | IllegalArgumentException exception) {
             throw new IllegalStateException("JWT_SECRET must be Base64 encoded.", exception);
         }
         if (secretBytes.length < 32) {
