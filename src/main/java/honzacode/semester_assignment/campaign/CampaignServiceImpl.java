@@ -13,9 +13,13 @@ import honzacode.semester_assignment.product.dto.ProductResponse;
 import honzacode.semester_assignment.shared.exception.BadRequestException;
 import honzacode.semester_assignment.shared.exception.ConflictException;
 import honzacode.semester_assignment.shared.exception.NotFoundException;
+import honzacode.semester_assignment.shared.filter.FieldRegistry;
+import honzacode.semester_assignment.shared.filter.FilterField;
+import honzacode.semester_assignment.shared.filter.FilterService;
 import honzacode.semester_assignment.shared.web.PageResponse;
 import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,36 +28,59 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Service
 class CampaignServiceImpl implements CampaignService {
 
+    private static final FieldRegistry<Campaign> FILTER_FIELDS = new FieldRegistry<>(Map.of(
+            "id", FilterField.number("id", Long.class),
+            "name", FilterField.text("name"),
+            "description", FilterField.text("description"),
+            "discountType", FilterField.enumeration("discountType", DiscountType.class),
+            "discountValue", FilterField.number("discountValue", BigDecimal.class),
+            "startDate", FilterField.date("startDate", LocalDate.class),
+            "endDate", FilterField.date("endDate", LocalDate.class),
+            "status", FilterField.enumeration("status", CampaignStatus.class),
+            "minOrderAmount", FilterField.number("minOrderAmount", BigDecimal.class)));
+
     private final CampaignRepository campaignRepository;
     private final CampaignMapper campaignMapper;
     private final ProductService productService;
     private final EntityManager entityManager;
+    private final FilterService filterService;
 
     CampaignServiceImpl(
             CampaignRepository campaignRepository,
             CampaignMapper campaignMapper,
             ProductService productService,
-            EntityManager entityManager) {
+            EntityManager entityManager,
+            FilterService filterService) {
         this.campaignRepository = campaignRepository;
         this.campaignMapper = campaignMapper;
         this.productService = productService;
         this.entityManager = entityManager;
+        this.filterService = filterService;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<CampaignSummaryResponse> findAll(Pageable pageable, Long productId) {
+    public PageResponse<CampaignSummaryResponse> findAll(Pageable pageable, Long productId, String filter) {
         if (productId != null && productId <= 0) {
             throw new BadRequestException("Product ID must be greater than zero.");
         }
-        var campaigns = productId == null
-                ? campaignRepository.findAll(pageable)
-                : campaignRepository.findPageByProductId(productId, pageable);
+        Specification<Campaign> specification = filterService.specification(filter, FILTER_FIELDS);
+        if (productId != null) {
+            Specification<Campaign> productSpecification = (root, query, criteriaBuilder) -> {
+                query.distinct(true);
+                return criteriaBuilder.equal(root.join("products").get("product").get("id"), productId);
+            };
+            specification = specification == null
+                    ? productSpecification
+                    : specification.and(productSpecification);
+        }
+        var campaigns = campaignRepository.findAll(specification, pageable);
         return PageResponse.from(campaigns.map(campaignMapper::toSummary));
     }
 

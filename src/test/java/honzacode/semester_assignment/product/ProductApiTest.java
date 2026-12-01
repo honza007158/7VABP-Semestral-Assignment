@@ -98,11 +98,25 @@ class ProductApiTest {
                 .andExpect(jsonPath("$.version").value(2))
                 .andExpect(jsonPath("$.tags").value(containsInAnyOrder("sale", "winter")));
 
-        perform(get("/api/v1/products").param("page", "0").param("size", "101"),
+        perform(get("/api/v1/products")
+                        .param("page", "0")
+                        .param("size", "101")
+                        .param("filter", "(price gt 10 OR tags cv 'SALE')"
+                                + " AND name ct 'coffee' AND active eq true"),
                 "cashier", "CASHIER")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.size").value(100))
                 .andExpect(jsonPath("$.totalElements").value(1));
+
+        perform(get("/api/v1/products").param("filter", "price ct 'cheap'"), "cashier", "CASHIER")
+                .andExpect(status().isBadRequest());
+        perform(get("/api/v1/products").param("filter", "price gt 'cheap'"), "cashier", "CASHIER")
+                .andExpect(status().isBadRequest());
+        perform(get("/api/v1/products").param("filter", "unknownField eq 'x'"), "cashier", "CASHIER")
+                .andExpect(status().isBadRequest());
+        perform(get("/api/v1/products").param("filter", "name ct '%'"), "cashier", "CASHIER")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
 
         perform(delete("/api/v1/categories/" + categoryId), "admin", "ADMIN")
                 .andExpect(status().isConflict());

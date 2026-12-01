@@ -14,7 +14,11 @@ import java.util.Set;
 
 public interface CampaignService {
 
-    PageResponse<CampaignSummaryResponse> findAll(Pageable pageable, Long productId);
+    PageResponse<CampaignSummaryResponse> findAll(Pageable pageable, Long productId, String filter);
+
+    default PageResponse<CampaignSummaryResponse> findAll(Pageable pageable, Long productId) {
+        return findAll(pageable, productId, null);
+    }
 
     CampaignResponse findById(Long id);
 

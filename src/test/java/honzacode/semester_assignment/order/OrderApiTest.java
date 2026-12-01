@@ -155,7 +155,8 @@ class OrderApiTest {
                 .andExpect(jsonPath("$.items[0].lineTotal").value(35.00));
         perform(get("/api/v1/orders")
                         .param("size", "100")
-                        .param("sort", "id,desc"),
+                        .param("sort", "id,desc")
+                        .param("filter", "status eq NEW AND totalAmount ge 30"),
                 "CASHIER")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].id", hasItem((int) orderId)));

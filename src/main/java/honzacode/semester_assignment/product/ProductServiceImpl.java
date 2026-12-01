@@ -9,6 +9,9 @@ import honzacode.semester_assignment.product.dto.UpdateProductRequest;
 import honzacode.semester_assignment.shared.exception.BadRequestException;
 import honzacode.semester_assignment.shared.exception.ConflictException;
 import honzacode.semester_assignment.shared.exception.NotFoundException;
+import honzacode.semester_assignment.shared.filter.FieldRegistry;
+import honzacode.semester_assignment.shared.filter.FilterField;
+import honzacode.semester_assignment.shared.filter.FilterService;
 import honzacode.semester_assignment.shared.web.PageResponse;
 import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.Pageable;
@@ -17,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -24,26 +28,42 @@ import java.util.stream.Collectors;
 @Service
 class ProductServiceImpl implements ProductService {
 
+    private static final FieldRegistry<Product> FILTER_FIELDS = new FieldRegistry<>(Map.of(
+            "id", FilterField.number("id", Long.class),
+            "sku", FilterField.text("sku"),
+            "name", FilterField.text("name"),
+            "description", FilterField.text("description"),
+            "price", FilterField.number("price", java.math.BigDecimal.class),
+            "stockQuantity", FilterField.number("stockQuantity", Integer.class),
+            "active", FilterField.bool("active"),
+            "categoryId", FilterField.number("category.id", Long.class),
+            "category.name", FilterField.text("category.name"),
+            "tags", FilterField.stringCollection("tags")));
+
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
     private final CategoryService categoryService;
     private final EntityManager entityManager;
+    private final FilterService filterService;
 
     ProductServiceImpl(
             ProductRepository productRepository,
             ProductMapper productMapper,
             CategoryService categoryService,
-            EntityManager entityManager) {
+            EntityManager entityManager,
+            FilterService filterService) {
         this.productRepository = productRepository;
         this.productMapper = productMapper;
         this.categoryService = categoryService;
         this.entityManager = entityManager;
+        this.filterService = filterService;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<ProductResponse> findAll(Pageable pageable) {
-        return PageResponse.from(productRepository.findAll(pageable).map(productMapper::toResponse));
+    public PageResponse<ProductResponse> findAll(Pageable pageable, String filter) {
+        return PageResponse.from(productRepository.findAll(
+                filterService.specification(filter, FILTER_FIELDS), pageable).map(productMapper::toResponse));
     }
 
     @Override

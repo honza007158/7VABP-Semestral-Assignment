@@ -6,26 +6,43 @@ import honzacode.semester_assignment.category.dto.UpdateCategoryRequest;
 import honzacode.semester_assignment.shared.exception.BadRequestException;
 import honzacode.semester_assignment.shared.exception.ConflictException;
 import honzacode.semester_assignment.shared.exception.NotFoundException;
+import honzacode.semester_assignment.shared.filter.FieldRegistry;
+import honzacode.semester_assignment.shared.filter.FilterField;
+import honzacode.semester_assignment.shared.filter.FilterService;
 import honzacode.semester_assignment.shared.web.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
+
 @Service
 class CategoryServiceImpl implements CategoryService {
 
+    private static final FieldRegistry<Category> FILTER_FIELDS = new FieldRegistry<>(Map.of(
+            "id", FilterField.number("id", Long.class),
+            "name", FilterField.text("name"),
+            "description", FilterField.text("description"),
+            "parentId", FilterField.number("parent.id", Long.class)));
+
     private final CategoryRepository categoryRepository;
     private final CategoryMapper categoryMapper;
+    private final FilterService filterService;
 
-    CategoryServiceImpl(CategoryRepository categoryRepository, CategoryMapper categoryMapper) {
+    CategoryServiceImpl(
+            CategoryRepository categoryRepository,
+            CategoryMapper categoryMapper,
+            FilterService filterService) {
         this.categoryRepository = categoryRepository;
         this.categoryMapper = categoryMapper;
+        this.filterService = filterService;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<CategoryResponse> findAll(Pageable pageable) {
-        return PageResponse.from(categoryRepository.findAll(pageable).map(categoryMapper::toResponse));
+    public PageResponse<CategoryResponse> findAll(Pageable pageable, String filter) {
+        return PageResponse.from(categoryRepository.findAll(
+                filterService.specification(filter, FILTER_FIELDS), pageable).map(categoryMapper::toResponse));
     }
 
     @Override

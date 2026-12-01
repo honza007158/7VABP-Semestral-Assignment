@@ -84,6 +84,7 @@ class CampaignApiTest {
 
         perform(get("/api/v1/campaigns")
                         .param("productId", String.valueOf(productId))
+                        .param("filter", "status in (DRAFT,ACTIVE) AND startDate le " + LocalDate.now())
                         .param("size", "1"),
                 "cashier", "CASHIER")
                 .andExpect(status().isOk())

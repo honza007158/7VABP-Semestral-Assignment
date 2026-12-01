@@ -8,7 +8,11 @@ import org.springframework.data.domain.Pageable;
 
 public interface CustomerService {
 
-    PageResponse<CustomerResponse> findAll(Pageable pageable);
+    PageResponse<CustomerResponse> findAll(Pageable pageable, String filter);
+
+    default PageResponse<CustomerResponse> findAll(Pageable pageable) {
+        return findAll(pageable, null);
+    }
 
     CustomerResponse findById(Long id);
 

@@ -41,6 +41,12 @@ class CategoryApiTest {
                 .andExpect(jsonPath("$.parentId").value(parentId))
                 .andExpect(jsonPath("$.parentName").value("Coffee"));
 
+        perform(get("/api/v1/categories")
+                        .param("filter", "name ct 'beans' AND parentId eq " + parentId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("Beans"));
+
         perform(get("/api/v1/categories").param("page", "0").param("size", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))

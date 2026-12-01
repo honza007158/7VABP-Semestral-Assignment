@@ -9,7 +9,11 @@ import org.springframework.data.domain.Pageable;
 
 public interface ProductService {
 
-    PageResponse<ProductResponse> findAll(Pageable pageable);
+    PageResponse<ProductResponse> findAll(Pageable pageable, String filter);
+
+    default PageResponse<ProductResponse> findAll(Pageable pageable) {
+        return findAll(pageable, null);
+    }
 
     ProductResponse findById(Long id);
 

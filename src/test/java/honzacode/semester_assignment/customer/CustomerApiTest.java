@@ -68,6 +68,13 @@ class CustomerApiTest {
                 {"firstName":"Grace","lastName":"Hopper","email":"grace@example.com"}
                 """);
 
+        perform(get("/api/v1/customers")
+                        .param("filter", "lastName sw 'hop' AND loyaltyPoints ge 0"
+                                + " AND registeredAt le '2099-12-31T23:59:59Z'"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].lastName").value("Hopper"));
+
         perform(post("/api/v1/customers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

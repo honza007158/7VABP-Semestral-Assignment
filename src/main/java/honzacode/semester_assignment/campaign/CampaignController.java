@@ -39,8 +39,9 @@ public class CampaignController {
     @GetMapping
     public PageResponse<CampaignSummaryResponse> findAll(
             @PageableDefault(size = 20, sort = "name") Pageable pageable,
-            @RequestParam(required = false) Long productId) {
-        return campaignService.findAll(PageableUtils.limitPageSize(pageable), productId);
+            @RequestParam(required = false) Long productId,
+            @RequestParam(required = false) String filter) {
+        return campaignService.findAll(PageableUtils.limitPageSize(pageable), productId, filter);
     }
 
     @GetMapping("/active")

@@ -8,6 +8,9 @@ import honzacode.semester_assignment.order.dto.OrderResponse;
 import honzacode.semester_assignment.order.dto.UpdateOrderStatusRequest;
 import honzacode.semester_assignment.product.ProductService;
 import honzacode.semester_assignment.product.dto.ProductResponse;
+import honzacode.semester_assignment.shared.filter.FieldRegistry;
+import honzacode.semester_assignment.shared.filter.FilterField;
+import honzacode.semester_assignment.shared.filter.FilterService;
 import honzacode.semester_assignment.shared.exception.BadRequestException;
 import honzacode.semester_assignment.shared.exception.ConflictException;
 import honzacode.semester_assignment.shared.exception.NotFoundException;
@@ -25,6 +28,15 @@ import java.util.Set;
 @Service
 class OrderServiceImpl implements OrderService {
 
+    private static final FieldRegistry<Order> FILTER_FIELDS = new FieldRegistry<>(Map.of(
+            "id", FilterField.number("id", Long.class),
+            "customerId", FilterField.number("customerId", Long.class),
+            "createdBy", FilterField.number("createdBy", Long.class),
+            "status", FilterField.enumeration("status", OrderStatus.class),
+            "totalAmount", FilterField.number("totalAmount", java.math.BigDecimal.class),
+            "totalDiscount", FilterField.number("totalDiscount", java.math.BigDecimal.class),
+            "createdAt", FilterField.date("createdAt", java.time.Instant.class)));
+
     private final OrderRepository orderRepository;
     private final OrderMapper orderMapper;
     private final AuthService authService;
@@ -32,6 +44,7 @@ class OrderServiceImpl implements OrderService {
     private final ProductService productService;
     private final CampaignService campaignService;
     private final PricingService pricingService;
+    private final FilterService filterService;
 
     OrderServiceImpl(
             OrderRepository orderRepository,
@@ -40,7 +53,8 @@ class OrderServiceImpl implements OrderService {
             CustomerService customerService,
             ProductService productService,
             CampaignService campaignService,
-            PricingService pricingService) {
+            PricingService pricingService,
+            FilterService filterService) {
         this.orderRepository = orderRepository;
         this.orderMapper = orderMapper;
         this.authService = authService;
@@ -48,12 +62,14 @@ class OrderServiceImpl implements OrderService {
         this.productService = productService;
         this.campaignService = campaignService;
         this.pricingService = pricingService;
+        this.filterService = filterService;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<OrderResponse> findAll(Pageable pageable) {
-        Page<OrderResponse> page = orderRepository.findAll(pageable).map(orderMapper::toResponse);
+    public PageResponse<OrderResponse> findAll(Pageable pageable, String filter) {
+        Page<OrderResponse> page = orderRepository.findAll(
+                filterService.specification(filter, FILTER_FIELDS), pageable).map(orderMapper::toResponse);
         return PageResponse.from(page);
     }
 

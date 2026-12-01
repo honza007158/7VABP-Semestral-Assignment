@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -36,8 +37,9 @@ public class CustomerController {
     @GetMapping
     public PageResponse<CustomerResponse> findAll(
             @PageableDefault(size = 20, sort = {"lastName", "firstName"}, direction = Sort.Direction.ASC)
-            Pageable pageable) {
-        return customerService.findAll(PageableUtils.limitPageSize(pageable));
+            Pageable pageable,
+            @RequestParam(required = false) String filter) {
+        return customerService.findAll(PageableUtils.limitPageSize(pageable), filter);
     }
 
     @GetMapping("/{id}")

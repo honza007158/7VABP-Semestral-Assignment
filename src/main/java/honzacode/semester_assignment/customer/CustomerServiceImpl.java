@@ -5,28 +5,46 @@ import honzacode.semester_assignment.customer.dto.CustomerResponse;
 import honzacode.semester_assignment.customer.dto.UpdateCustomerRequest;
 import honzacode.semester_assignment.shared.exception.ConflictException;
 import honzacode.semester_assignment.shared.exception.NotFoundException;
+import honzacode.semester_assignment.shared.filter.FieldRegistry;
+import honzacode.semester_assignment.shared.filter.FilterField;
+import honzacode.semester_assignment.shared.filter.FilterService;
 import honzacode.semester_assignment.shared.web.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.Map;
 
 @Service
 class CustomerServiceImpl implements CustomerService {
 
+    private static final FieldRegistry<Customer> FILTER_FIELDS = new FieldRegistry<>(Map.of(
+            "id", FilterField.number("id", Long.class),
+            "firstName", FilterField.text("firstName"),
+            "lastName", FilterField.text("lastName"),
+            "email", FilterField.text("email"),
+            "loyaltyPoints", FilterField.number("loyaltyPoints", Long.class),
+            "registeredAt", FilterField.date("registeredAt", java.time.Instant.class)));
+
     private final CustomerRepository customerRepository;
     private final CustomerMapper customerMapper;
+    private final FilterService filterService;
 
-    CustomerServiceImpl(CustomerRepository customerRepository, CustomerMapper customerMapper) {
+    CustomerServiceImpl(
+            CustomerRepository customerRepository,
+            CustomerMapper customerMapper,
+            FilterService filterService) {
         this.customerRepository = customerRepository;
         this.customerMapper = customerMapper;
+        this.filterService = filterService;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<CustomerResponse> findAll(Pageable pageable) {
-        return PageResponse.from(customerRepository.findAll(pageable).map(customerMapper::toResponse));
+    public PageResponse<CustomerResponse> findAll(Pageable pageable, String filter) {
+        return PageResponse.from(customerRepository.findAll(
+                filterService.specification(filter, FILTER_FIELDS), pageable).map(customerMapper::toResponse));
     }
 
     @Override
