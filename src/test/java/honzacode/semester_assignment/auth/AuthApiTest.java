@@ -11,6 +11,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -52,10 +57,27 @@ class AuthApiTest {
                         .header(HttpHeaders.AUTHORIZATION, "bearer " + token))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/v3/api-docs"))
+        MvcResult openApiResult = mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.type").value("http"))
-                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"));
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
+                .andExpect(jsonPath("$.paths['/api/v1/products'].get.tags[0]").value("Products"))
+                .andExpect(jsonPath("$.paths['/api/v1/products'].get.summary")
+                        .value("List products with pagination and optional filtering."))
+                .andExpect(jsonPath("$.components.schemas.CreateProductRequest.properties.sku.example")
+                        .value("SKU-123"))
+                .andReturn();
+        String openApi = openApiResult.getResponse().getContentAsString();
+        List<String> filterExamples = JsonPath.read(openApi,
+                "$.paths['/api/v1/products'].get.parameters[?(@.name == 'filter')].example");
+        assertTrue(filterExamples.contains("(price gt 100 OR tags cv 'sale') AND name ct 'shirt'"));
+        List<Map<String, Object>> loginSecurity = JsonPath.read(openApi,
+                "$.paths['/api/v1/auth/login'].post.security");
+        List<Map<String, Object>> registerSecurity = JsonPath.read(openApi,
+                "$.paths['/api/v1/auth/register'].post.security");
+        assertTrue(loginSecurity.isEmpty(), "Login must not inherit the global bearer requirement.");
+        assertTrue(registerSecurity.isEmpty(), "Registration must not inherit the global bearer requirement.");
+        assertEquals("http", JsonPath.read(openApi, "$.components.securitySchemes.bearerAuth.type"));
 
         mockMvc.perform(post("/api/v1/categories")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)

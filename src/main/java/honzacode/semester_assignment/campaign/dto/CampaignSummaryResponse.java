@@ -2,22 +2,23 @@ package honzacode.semester_assignment.campaign.dto;
 
 import honzacode.semester_assignment.campaign.CampaignStatus;
 import honzacode.semester_assignment.campaign.DiscountType;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
 public record CampaignSummaryResponse(
-        Long id,
-        String name,
-        String description,
-        DiscountType discountType,
-        BigDecimal discountValue,
-        LocalDate startDate,
-        LocalDate endDate,
-        CampaignStatus status,
-        BigDecimal minOrderAmount,
-        Instant createdAt,
-        Instant updatedAt
+        @Schema(example = "15") Long id,
+        @Schema(example = "Spring promotion") String name,
+        @Schema(example = "Discount on selected coffee products") String description,
+        @Schema(example = "PERCENT") DiscountType discountType,
+        @Schema(example = "15.00") BigDecimal discountValue,
+        @Schema(example = "2026-04-01") LocalDate startDate,
+        @Schema(example = "2026-04-30") LocalDate endDate,
+        @Schema(example = "ACTIVE") CampaignStatus status,
+        @Schema(example = "50.00") BigDecimal minOrderAmount,
+        @Schema(example = "2026-03-20T08:00:00Z") Instant createdAt,
+        @Schema(example = "2026-03-20T08:00:00Z") Instant updatedAt
 ) {
 }
