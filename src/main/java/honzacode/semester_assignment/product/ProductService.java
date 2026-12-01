@@ -21,5 +21,7 @@ public interface ProductService {
 
     ProductResponse reserveStock(Long id, int quantity);
 
+    ProductResponse restoreStock(Long id, int quantity);
+
     void delete(Long id);
 }

@@ -4,6 +4,7 @@ import honzacode.semester_assignment.auth.dto.LoginRequest;
 import honzacode.semester_assignment.auth.dto.RegisterRequest;
 import honzacode.semester_assignment.auth.dto.TokenResponse;
 import honzacode.semester_assignment.auth.dto.UserResponse;
+import honzacode.semester_assignment.shared.exception.NotFoundException;
 import honzacode.semester_assignment.shared.exception.ConflictException;
 import honzacode.semester_assignment.shared.exception.UnauthorizedException;
 import honzacode.semester_assignment.shared.exception.BadRequestException;
@@ -51,6 +52,14 @@ class AuthServiceImpl implements AuthService {
             throw new UnauthorizedException();
         }
         return new TokenResponse(jwtService.createToken(user.getEmail()), "Bearer", jwtService.getExpirationSeconds());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UserResponse findByEmail(String email) {
+        return userRepository.findByEmailIgnoreCase(normalizeEmail(email))
+                .map(this::toResponse)
+                .orElseThrow(() -> new NotFoundException("User " + email + " was not found."));
     }
 
     private UserResponse toResponse(User user) {

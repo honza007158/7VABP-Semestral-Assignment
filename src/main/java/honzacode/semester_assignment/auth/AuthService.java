@@ -10,4 +10,6 @@ public interface AuthService {
     UserResponse register(RegisterRequest request);
 
     TokenResponse login(LoginRequest request);
+
+    UserResponse findByEmail(String email);
 }

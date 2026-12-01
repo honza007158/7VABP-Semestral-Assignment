@@ -108,6 +108,21 @@ class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional
+    public ProductResponse restoreStock(Long id, int quantity) {
+        if (quantity <= 0) {
+            throw new BadRequestException("Restored quantity must be greater than zero.");
+        }
+        Product product = getProduct(id);
+        try {
+            product.setStockQuantity(Math.addExact(product.getStockQuantity(), quantity));
+        } catch (ArithmeticException exception) {
+            throw new ConflictException("Restoring stock would exceed the supported quantity.");
+        }
+        return productMapper.toResponse(productRepository.saveAndFlush(product));
+    }
+
+    @Override
+    @Transactional
     public void delete(Long id) {
         Product product = getProduct(id);
         product.setActive(false);
