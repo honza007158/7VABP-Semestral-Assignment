@@ -4,10 +4,12 @@ import honzacode.semester_assignment.category.dto.CategoryResponse;
 import honzacode.semester_assignment.category.dto.CreateCategoryRequest;
 import honzacode.semester_assignment.category.dto.UpdateCategoryRequest;
 import honzacode.semester_assignment.shared.web.PageResponse;
+import honzacode.semester_assignment.shared.web.PageableUtils;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,7 +35,7 @@ public class CategoryController {
     @GetMapping
     public PageResponse<CategoryResponse> findAll(
             @PageableDefault(size = 20, sort = "name") Pageable pageable) {
-        return categoryService.findAll(pageable);
+        return categoryService.findAll(PageableUtils.limitPageSize(pageable));
     }
 
     @GetMapping("/{id}")
@@ -42,6 +44,7 @@ public class CategoryController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<CategoryResponse> create(@Valid @RequestBody CreateCategoryRequest request) {
         CategoryResponse response = categoryService.create(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -52,11 +55,13 @@ public class CategoryController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public CategoryResponse update(@PathVariable Long id, @Valid @RequestBody UpdateCategoryRequest request) {
         return categoryService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         categoryService.delete(id);
         return ResponseEntity.noContent().build();

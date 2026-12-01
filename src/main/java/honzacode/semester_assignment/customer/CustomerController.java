@@ -4,11 +4,13 @@ import honzacode.semester_assignment.customer.dto.CreateCustomerRequest;
 import honzacode.semester_assignment.customer.dto.CustomerResponse;
 import honzacode.semester_assignment.customer.dto.UpdateCustomerRequest;
 import honzacode.semester_assignment.shared.web.PageResponse;
+import honzacode.semester_assignment.shared.web.PageableUtils;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,7 +37,7 @@ public class CustomerController {
     public PageResponse<CustomerResponse> findAll(
             @PageableDefault(size = 20, sort = {"lastName", "firstName"}, direction = Sort.Direction.ASC)
             Pageable pageable) {
-        return customerService.findAll(pageable);
+        return customerService.findAll(PageableUtils.limitPageSize(pageable));
     }
 
     @GetMapping("/{id}")
@@ -59,6 +61,7 @@ public class CustomerController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         customerService.delete(id);
         return ResponseEntity.noContent().build();

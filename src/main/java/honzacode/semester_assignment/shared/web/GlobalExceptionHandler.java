@@ -3,6 +3,7 @@ package honzacode.semester_assignment.shared.web;
 import honzacode.semester_assignment.shared.exception.BadRequestException;
 import honzacode.semester_assignment.shared.exception.ConflictException;
 import honzacode.semester_assignment.shared.exception.NotFoundException;
+import honzacode.semester_assignment.shared.exception.UnauthorizedException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -14,6 +15,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.ErrorResponse;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -51,6 +53,11 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, exception.getMessage(), request);
     }
 
+    @ExceptionHandler(UnauthorizedException.class)
+    ProblemDetail handleUnauthorized(UnauthorizedException exception, HttpServletRequest request) {
+        return problem(HttpStatus.UNAUTHORIZED, exception.getMessage(), request);
+    }
+
     @ExceptionHandler({
             MethodArgumentNotValidException.class,
             HandlerMethodValidationException.class,
@@ -76,6 +83,11 @@ public class GlobalExceptionHandler {
     ProblemDetail handleMethodNotSupported(HttpRequestMethodNotSupportedException exception,
                                            HttpServletRequest request) {
         return problem(HttpStatus.METHOD_NOT_ALLOWED, exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail handleAccessDenied(AccessDeniedException exception, HttpServletRequest request) {
+        return problem(HttpStatus.FORBIDDEN, "You do not have permission to access this resource.", request);
     }
 
     @ExceptionHandler(Exception.class)

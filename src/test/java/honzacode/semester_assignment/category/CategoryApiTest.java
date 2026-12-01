@@ -5,8 +5,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 
@@ -29,7 +32,7 @@ class CategoryApiTest {
     void createsHierarchicalCategoriesAndReturnsPagedResults() throws Exception {
         long parentId = createCategory("Coffee", null);
 
-        mockMvc.perform(post("/api/v1/categories")
+        perform(post("/api/v1/categories")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"Beans","description":"Coffee beans","parentId":%d}
@@ -38,21 +41,21 @@ class CategoryApiTest {
                 .andExpect(jsonPath("$.parentId").value(parentId))
                 .andExpect(jsonPath("$.parentName").value("Coffee"));
 
-        mockMvc.perform(get("/api/v1/categories").param("page", "0").param("size", "1"))
+        perform(get("/api/v1/categories").param("page", "0").param("size", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.totalPages").value(2))
                 .andExpect(jsonPath("$.size").value(1));
 
-        mockMvc.perform(get("/api/v1/categories").param("size", "101"))
+        perform(get("/api/v1/categories").param("size", "101"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.size").value(100));
     }
 
     @Test
     void validatesCategoryNamesAndProtectsHierarchy() throws Exception {
-        mockMvc.perform(post("/api/v1/categories")
+        perform(post("/api/v1/categories")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"   ","description":null,"parentId":null}
@@ -63,28 +66,28 @@ class CategoryApiTest {
         long rootId = createCategory("Root", null);
         long childId = createCategory("Child", rootId);
 
-        mockMvc.perform(post("/api/v1/categories")
+        perform(post("/api/v1/categories")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":" root ","description":null,"parentId":null}
                                 """))
                 .andExpect(status().isConflict());
 
-        mockMvc.perform(put("/api/v1/categories/" + rootId)
+        perform(put("/api/v1/categories/" + rootId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"Root","description":null,"parentId":%d}
                                 """.formatted(childId)))
                 .andExpect(status().isBadRequest());
 
-        mockMvc.perform(delete("/api/v1/categories/" + rootId))
+        perform(delete("/api/v1/categories/" + rootId))
                 .andExpect(status().isConflict());
 
-        mockMvc.perform(delete("/api/v1/categories/" + childId))
+        perform(delete("/api/v1/categories/" + childId))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(delete("/api/v1/categories/" + rootId))
+        perform(delete("/api/v1/categories/" + rootId))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(get("/api/v1/categories/" + rootId))
+        perform(get("/api/v1/categories/" + rootId))
                 .andExpect(status().isNotFound());
     }
 
@@ -92,11 +95,15 @@ class CategoryApiTest {
         String request = """
                 {"name":"%s","description":null,"parentId":%s}
                 """.formatted(name, parentId == null ? "null" : parentId);
-        MvcResult result = mockMvc.perform(post("/api/v1/categories")
+        MvcResult result = perform(post("/api/v1/categories")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request))
                 .andExpect(status().isCreated())
                 .andReturn();
         return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
+        return mockMvc.perform(request.with(SecurityMockMvcRequestPostProcessors.user("admin").roles("ADMIN")));
     }
 }

@@ -6,8 +6,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -31,13 +34,13 @@ class CustomerApiTest {
                 {"firstName":"Ada","lastName":"Lovelace","email":"ADA@EXAMPLE.COM"}
                 """);
 
-        mockMvc.perform(get("/api/v1/customers/" + customerId))
+        perform(get("/api/v1/customers/" + customerId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("ada@example.com"))
                 .andExpect(jsonPath("$.loyaltyPoints").value(0))
                 .andExpect(jsonPath("$.registeredAt").isNotEmpty());
 
-        mockMvc.perform(put("/api/v1/customers/" + customerId)
+        perform(put("/api/v1/customers/" + customerId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"firstName":"Augusta","lastName":"Lovelace","email":"ada@example.com"}
@@ -45,15 +48,15 @@ class CustomerApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("Augusta"));
 
-        mockMvc.perform(delete("/api/v1/customers/" + customerId))
+        perform(delete("/api/v1/customers/" + customerId))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(get("/api/v1/customers/" + customerId))
+        perform(get("/api/v1/customers/" + customerId))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void validatesCustomerEmailAndEnforcesUniquenessAndPageLimit() throws Exception {
-        mockMvc.perform(post("/api/v1/customers")
+        perform(post("/api/v1/customers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"firstName":"Grace","lastName":"Hopper","email":"not-an-email"}
@@ -65,24 +68,28 @@ class CustomerApiTest {
                 {"firstName":"Grace","lastName":"Hopper","email":"grace@example.com"}
                 """);
 
-        mockMvc.perform(post("/api/v1/customers")
+        perform(post("/api/v1/customers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"firstName":"Other","lastName":"Person","email":"GRACE@example.com"}
                                 """))
                 .andExpect(status().isConflict());
 
-        mockMvc.perform(get("/api/v1/customers").param("size", "101"))
+        perform(get("/api/v1/customers").param("size", "101"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.size").value(100));
     }
 
     private long createCustomer(String request) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/v1/customers")
+        MvcResult result = perform(post("/api/v1/customers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request))
                 .andExpect(status().isCreated())
                 .andReturn();
         return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
+        return mockMvc.perform(request.with(SecurityMockMvcRequestPostProcessors.user("admin").roles("ADMIN")));
     }
 }
