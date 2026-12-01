@@ -1,7 +1,7 @@
 services:
   mariadb:
     image: mariadb:latest
-    container_name: mariadb_SemestralAssignment
+    container_name: mariadb_VABP_SemestralAssignment
     restart: unless-stopped
     ports:
       - "${MARIADB_PORT:-3306}:3306"
